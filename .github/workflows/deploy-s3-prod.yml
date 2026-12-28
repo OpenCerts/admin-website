@@ -11,7 +11,12 @@ on:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    # prod only deploys from master (the AWS role trusts the production environment, so this guard enforces the branch)
+    if: github.ref == 'refs/heads/master'
     environment: production
+    permissions:
+      contents: read
+      id-token: write # lets the job request a GitHub OIDC token to assume the AWS role
 
     steps:
       - name: Verify production deployment confirmation
@@ -45,11 +50,11 @@ jobs:
         env:
           GTM_CONTAINER_ID: ${{ secrets.GTM_CONTAINER_ID }}
 
-      - name: Configure AWS credentials
+      - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ secrets.AWS_OPENCERTS_ROLE_ARN_PROD }}
+          role-session-name: opencerts-admin-website-prod-${{ github.run_id }}
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Deploy to S3 (Production)
